@@ -91,7 +91,7 @@ jobs:
         run: |
           $core = Invoke-RestMethod "https://raw.githubusercontent.com/SP-Tushonka/server-csharp/$env:TARGET_TAG/Libraries/SPTushonka.Server.Assets/SPT_Data/configs/core.json"
           $client = $core.compatibleTarkovVersion
-          if (-not $client -or -not (Select-String -Path dll/proxy.cpp -SimpleMatch $client -Quiet)) {
+          if (-not $client -or -not (Select-String -Path dll/build_profile.h -SimpleMatch $client -Quiet)) {
             Write-Output "::error::The loader at $env:TARGET_TAG is not ported to the server's client '$client'."
             exit 1
           }
