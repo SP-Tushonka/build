@@ -237,6 +237,38 @@ jobs:
             echo "NuGet: published ${#PACKAGES[@]} packages at ${VERSION}." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Publish Packages to SP-Tushonka
+        continue-on-error: true
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ secrets.SPTUSHONKA_NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "::warning::SPTUSHONKA_NUGET_API_KEY is not set, nothing was published to nuget.sp-tushonka.com."
+            exit 0
+          fi
+
+          MANIFEST="${{ steps.bento.outputs.output_dir }}/manifest.json"
+          PKG_DIR="${{ steps.bento.outputs.output_dir }}/packages"
+          VERSION="${{ steps.manifest.outputs.nuget_version }}"
+
+          # The server packages also go to nuget.org above. The module packages only go here
+          FILES=()
+          mapfile -t SERVER < <(jq -r '.nuget.packages[]' "$MANIFEST")
+          mapfile -t MODULES < <(jq -r '(.nuget.modulePackages // [])[]' "$MANIFEST")
+          for PACKAGE in "${SERVER[@]}"; do FILES+=("$PKG_DIR/${PACKAGE}.${VERSION}.nupkg"); done
+          for PACKAGE in "${MODULES[@]}"; do FILES+=("$PKG_DIR/modules/${PACKAGE}.${VERSION}.nupkg"); done
+
+          FAILED=()
+          for FILE in "${FILES[@]}"; do
+            if ! dotnet nuget push "$FILE" --api-key "$NUGET_API_KEY" --source https://nuget.sp-tushonka.com/v3/index.json --skip-duplicate; then
+              echo "::error::Failed to publish $(basename "$FILE") to nuget.sp-tushonka.com."
+              FAILED+=("$(basename "$FILE")")
+            fi
+          done
+
+          echo "SP-Tushonka NuGet: published $(( ${#FILES[@]} - ${#FAILED[@]} )) of ${#FILES[@]} packages at ${VERSION}." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Configure SSH Key
         id: ssh
         shell: bash
