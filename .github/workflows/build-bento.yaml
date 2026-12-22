@@ -375,12 +375,15 @@ jobs:
           # RequiredRuntimes, LinuxCompatible and Legacy are curated policy that carries over from the channel's existing entry.
           # A 3.x channel without them is legacy and needs only .NET 8 for its launcher, as the client's 4.7.2 is always checked.
           LEGACY_RUNTIMES='[{"DisplayName": ".Net 8 Runtime", "Identifier": "Microsoft.NETCore.App", "MinimumVersion": "8.0.0", "DownloadUrl": "https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-8.0.0-windows-x64-installer"}]'
+          # A 5.x channel without them needs the .NET 10 runtimes and has Linux binaries.
+          NET10_RUNTIMES='[{"DisplayName": ".Net 10 Desktop Runtime", "Identifier": "Microsoft.WindowsDesktop.App", "MinimumVersion": "10.0.9", "DownloadUrl": "https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-desktop-10.0.9-windows-x64-installer"}, {"DisplayName": "ASP.Net Core 10 Runtime", "Identifier": "Microsoft.AspNetCore.App", "MinimumVersion": "10.0.9", "DownloadUrl": "https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-aspnetcore-10.0.9-windows-x64-installer"}]'
           jq \
             --arg channel "$CHANNEL" \
             --arg clientVersion "$CLIENT_VERSION" \
             --arg runtimeFolder "$RUNTIME_FOLDER" \
             --argjson mirrors "$MIRRORS" \
             --argjson legacyRuntimes "$LEGACY_RUNTIMES" \
+            --argjson net10Runtimes "$NET10_RUNTIMES" \
             '
             .Releases as $releases
             | ($releases | map(select(.SPTVersion == $channel)) | first) as $existing
@@ -391,9 +394,10 @@ jobs:
                 RequiredRuntimes: (
                   if ($existing.RequiredRuntimes // []) | length > 0 then $existing.RequiredRuntimes
                   elif $channel | startswith("3.") then $legacyRuntimes
+                  elif $channel | startswith("5.") then $net10Runtimes
                   else [] end
                 ),
-                LinuxCompatible: ($existing.LinuxCompatible // false),
+                LinuxCompatible: (if ($existing // {}) | has("LinuxCompatible") then $existing.LinuxCompatible else ($channel | startswith("5.")) end),
                 Legacy: (if ($existing // {}) | has("Legacy") then $existing.Legacy else ($channel | startswith("3.")) end),
                 Mirrors: $mirrors
               } as $entry
